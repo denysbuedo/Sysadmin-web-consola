@@ -1,0 +1,5 @@
+{
+  "name": "sysadmin-web-consola",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"]
+}

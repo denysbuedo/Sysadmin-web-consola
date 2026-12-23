@@ -1,0 +1,873 @@
+Actúa como arquitecto de software senior, desarrollador full-stack y especialista en administración de infraestructura Linux.
+
+Vamos a desarrollar una plataforma web denominada provisionalmente **InfraMES**, orientada a la gestión centralizada de servicios de infraestructura tecnológica.
+
+La plataforma debe permitir administrar progresivamente:
+
+- DNS
+- LDAP
+- DHCP / IPAM
+- Zimbra
+- Inventario de servidores y servicios
+- Auditoría
+- Usuarios, roles y permisos
+- Monitorización del estado de los servicios
+
+En fases posteriores se integrarán:
+
+- Nginx
+- HAProxy
+- Certificados TLS
+- PostgreSQL
+- Proxmox
+- Moodle
+- Otros servicios institucionales
+
+## 1. Objetivo general
+
+Construir una aplicación web modular que funcione como capa de gestión centralizada sobre diferentes servicios de infraestructura.
+
+No debe diseñarse como una simple interfaz web que ejecute comandos SSH.
+
+Debe existir una arquitectura de integración basada en:
+
+- núcleo común;
+- proveedores/adaptadores;
+- inventario central;
+- API;
+- auditoría;
+- control de acceso;
+- estado deseado;
+- estado real;
+- validaciones antes de aplicar cambios.
+
+La plataforma deberá ser capaz de detectar diferencias entre la configuración almacenada en InfraMES y la configuración real de los servicios administrados.
+
+## 2. Principios obligatorios de arquitectura
+
+Aplicar los siguientes principios:
+
+1. Modularidad.
+2. Clean Architecture o arquitectura equivalente claramente separada.
+3. Separación estricta entre dominio, infraestructura, aplicación e interfaces.
+4. Bajo acoplamiento.
+5. Alta cohesión.
+6. Dependency Injection.
+7. Repository Pattern donde sea apropiado.
+8. Adapter Pattern para integración con servicios externos.
+9. DTOs para entrada y salida.
+10. Validación estricta.
+11. Logs estructurados.
+12. Auditoría de operaciones.
+13. API versionada.
+14. OpenAPI.
+15. Migraciones de base de datos.
+16. Tests automatizados.
+17. Código TypeScript estricto.
+18. No almacenar contraseñas en texto plano.
+19. Ningún módulo deberá depender directamente de BIND, OpenLDAP, Zimbra o Kea.
+20. Toda integración deberá realizarse mediante interfaces y adaptadores.
+
+Ejemplo conceptual:
+
+DnsProvider
+
+- BindProvider
+- PowerDnsProvider
+- CloudflareProvider
+
+IdentityProvider
+
+- OpenLdapProvider
+- ActiveDirectoryProvider
+
+MailProvider
+
+- ZimbraProvider
+- Microsoft365Provider
+
+DhcpProvider
+
+- KeaProvider
+- IscDhcpProvider
+
+## 3. Stack tecnológico
+
+Usar inicialmente:
+
+### Frontend
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+
+### Backend
+
+- NestJS
+- TypeScript
+- REST API
+- OpenAPI / Swagger
+
+### Datos
+
+- PostgreSQL
+
+### Cola y caché
+
+- Redis
+- BullMQ
+
+### Sistema operativo de producción
+
+- Ubuntu Server 24.04 LTS
+
+### Reverse proxy
+
+- Nginx o HAProxy
+
+### Despliegue
+
+No utilizar Docker ni Kubernetes.
+
+La aplicación debe poder desplegarse directamente sobre máquinas virtuales Ubuntu mediante:
+
+- systemd;
+- Nginx o HAProxy;
+- PostgreSQL;
+- Redis.
+
+El entorno de desarrollo puede utilizar herramientas locales normales, pero no debe hacerse dependiente de contenedores.
+
+## 4. Estructura general del repositorio
+
+Crear un monorepo o estructura equivalente limpia.
+
+Propuesta inicial:
+
+inframes/
+  apps/
+    web/
+    api/
+    worker/
+
+  packages/
+    domain/
+    shared/
+    config/
+    database/
+    integrations/
+
+  docs/
+
+  scripts/
+
+  README.md
+
+Si consideras que otra estructura es mejor, puedes modificarla, pero debes justificarlo en ADR.
+
+## 5. Módulos iniciales
+
+Crear desde el principio la estructura para los siguientes módulos:
+
+### Auth
+
+- autenticación;
+- usuarios;
+- sesiones;
+- cambio de contraseña;
+- roles;
+- permisos.
+
+### RBAC
+
+Roles iniciales:
+
+- SUPERADMIN
+- INFRA_ADMIN
+- DNS_ADMIN
+- IDENTITY_ADMIN
+- MAIL_ADMIN
+- NETWORK_ADMIN
+- AUDITOR
+- READ_ONLY
+
+Los permisos deben ser granulares.
+
+Ejemplo:
+
+dns.read
+dns.create
+dns.update
+dns.delete
+dns.sync
+
+ldap.read
+ldap.create
+ldap.update
+ldap.disable
+
+zimbra.read
+zimbra.create
+zimbra.update
+
+inventory.read
+inventory.update
+
+audit.read
+
+### Inventory / CMDB
+
+Debe registrar:
+
+- servidores;
+- FQDN;
+- hostname;
+- direcciones IP;
+- sistema operativo;
+- versión;
+- localización lógica;
+- descripción;
+- estado;
+- servicios instalados;
+- dependencias;
+- ambiente;
+- etiquetas.
+
+Ambientes:
+
+- production
+- staging
+- development
+- laboratory
+
+### Audit
+
+Toda operación administrativa deberá registrar:
+
+- usuario;
+- fecha y hora;
+- IP de origen;
+- módulo;
+- recurso;
+- operación;
+- estado anterior;
+- estado posterior;
+- resultado;
+- error si existe;
+- correlationId;
+- requestId.
+
+La auditoría debe ser inmutable desde la interfaz normal.
+
+## 6. Primer módulo funcional: DNS
+
+El primer módulo real que se implementará será DNS.
+
+Debe diseñarse para múltiples servidores DNS.
+
+Ejemplo:
+
+DNS01
+DNS02
+DNS03
+DNS04
+
+El proveedor inicial será BIND9.
+
+No obstante, el dominio de la aplicación NO debe conocer directamente BIND.
+
+Crear una interfaz similar a:
+
+interface DnsProvider {
+  healthCheck(): Promise<DnsHealthStatus>;
+  listZones(): Promise<DnsZone[]>;
+  getZone(name: string): Promise<DnsZone>;
+  listRecords(zone: string): Promise<DnsRecord[]>;
+  createRecord(zone: string, record: DnsRecord): Promise<void>;
+  updateRecord(zone: string, oldRecord: DnsRecord, newRecord: DnsRecord): Promise<void>;
+  deleteRecord(zone: string, record: DnsRecord): Promise<void>;
+  validateZone(zone: string): Promise<ValidationResult>;
+  reloadZone(zone: string): Promise<void>;
+}
+
+Implementar:
+
+BindDnsProvider
+
+pero mantenerlo desacoplado.
+
+## 7. Tipos de registros DNS
+
+Soportar inicialmente:
+
+- A
+- AAAA
+- CNAME
+- MX
+- TXT
+- NS
+- SRV
+- PTR
+
+Preparar el dominio para poder añadir otros posteriormente.
+
+## 8. Gestión del serial
+
+El sistema debe gestionar automáticamente el serial SOA.
+
+Formato recomendado:
+
+YYYYMMDDNN
+
+Ejemplo:
+
+2026100101
+
+Si hay múltiples cambios en el mismo día:
+
+2026100102
+2026100103
+2026100104
+
+Nunca depender del TTL para provocar sincronización.
+
+## 9. Flujo para cambios DNS
+
+Nunca modificar directamente un fichero DNS sin validación.
+
+Proceso:
+
+1. recibir solicitud;
+2. validar datos;
+3. comprobar permisos;
+4. obtener estado actual;
+5. realizar backup;
+6. preparar cambio;
+7. validar sintaxis;
+8. ejecutar named-checkzone;
+9. solo si es válido:
+   - aplicar cambio;
+   - incrementar serial;
+   - recargar zona;
+10. comprobar resolución;
+11. registrar auditoría;
+12. comprobar sincronización con servidores secundarios.
+
+Si ocurre un error:
+
+- no dejar una configuración parcialmente aplicada;
+- restaurar el estado anterior cuando sea posible;
+- registrar el error;
+- devolver información clara.
+
+## 10. Estado deseado y estado real
+
+La plataforma debe distinguir:
+
+desiredState
+
+y
+
+actualState
+
+Ejemplo:
+
+Registro esperado:
+
+api.mes.gob.cu
+10.46.4.32
+
+Estado real DNS01:
+
+10.46.4.32
+
+Estado real DNS02:
+
+10.46.4.21
+
+Resultado:
+
+DRIFT_DETECTED
+
+Diseñar desde el inicio entidades y servicios que permitan detectar este tipo de desviaciones.
+
+## 11. Health checks
+
+Crear infraestructura de health checks.
+
+Ejemplos:
+
+- API;
+- PostgreSQL;
+- Redis;
+- servidores DNS;
+- LDAP;
+- Zimbra.
+
+Estados:
+
+- HEALTHY
+- DEGRADED
+- DOWN
+- UNKNOWN
+
+No basta con probar ICMP.
+
+Cada proveedor debe definir sus propios health checks.
+
+## 12. Seguridad
+
+Aplicar:
+
+- Argon2id para contraseñas;
+- JWT access token;
+- refresh tokens;
+- expiración;
+- rate limiting;
+- CSRF donde corresponda;
+- headers seguros;
+- validación de entrada;
+- sanitización;
+- principio de mínimo privilegio.
+
+No almacenar secretos sensibles directamente en variables visibles en código.
+
+Crear una abstracción:
+
+SecretProvider
+
+Preparar proveedores futuros como:
+
+- EnvSecretProvider
+- EncryptedDatabaseSecretProvider
+- VaultSecretProvider
+
+Para el MVP se puede comenzar con variables de entorno, pero debe quedar encapsulado.
+
+## 13. Conexión con servidores
+
+No asumir que todas las operaciones serán por SSH.
+
+Los proveedores podrán utilizar:
+
+- API;
+- LDAP protocol;
+- SSH;
+- comandos remotos;
+- archivos;
+- sockets;
+- REST;
+- SOAP.
+
+Cada integración debe ocultar estos detalles al dominio.
+
+## 14. SSH
+
+Si se utiliza SSH:
+
+- claves;
+- nunca password embebido;
+- usuario de servicio restringido;
+- sudo limitado;
+- known_hosts obligatorio;
+- timeout;
+- retry controlado;
+- logs.
+
+Crear un componente reusable:
+
+SshExecutor
+
+pero no permitir ejecutar comandos arbitrarios introducidos por un usuario desde la UI.
+
+## 15. Base de datos inicial
+
+Diseñar las primeras entidades.
+
+Como mínimo:
+
+User
+Role
+Permission
+UserRole
+RolePermission
+
+Server
+Service
+ServerService
+
+Environment
+Tag
+
+AuditEvent
+
+DnsServer
+DnsZone
+DnsRecord
+DnsChange
+DnsSyncStatus
+
+SecretReference
+
+Job
+JobExecution
+
+HealthCheck
+HealthCheckResult
+
+Usar UUID como identificador principal salvo que exista una razón clara para no hacerlo.
+
+Incluir:
+
+createdAt
+updatedAt
+
+y donde corresponda:
+
+createdBy
+updatedBy
+
+## 16. API
+
+Versionar:
+
+/api/v1
+
+Ejemplos:
+
+GET /api/v1/servers
+POST /api/v1/servers
+
+GET /api/v1/dns/servers
+GET /api/v1/dns/zones
+
+GET /api/v1/dns/zones/:zone/records
+
+POST /api/v1/dns/zones/:zone/records
+
+PUT /api/v1/dns/zones/:zone/records/:id
+
+DELETE /api/v1/dns/zones/:zone/records/:id
+
+POST /api/v1/dns/zones/:zone/validate
+
+POST /api/v1/dns/zones/:zone/sync
+
+GET /api/v1/audit
+
+## 17. Interfaz inicial
+
+Crear una interfaz profesional de administración.
+
+Menú lateral:
+
+Dashboard
+Inventario
+DNS
+IPAM
+DHCP
+Identidad
+Correo
+Servidores
+Monitorización
+Auditoría
+Configuración
+
+Inicialmente solo estarán completamente activos:
+
+Dashboard
+Inventario
+DNS
+Auditoría
+Configuración
+
+Los demás pueden aparecer como:
+
+Próximamente
+
+pero deben estar previstos arquitectónicamente.
+
+## 18. Dashboard inicial
+
+Mostrar:
+
+Total de servidores
+
+Servicios:
+
+- HEALTHY
+- DEGRADED
+- DOWN
+
+Estado DNS:
+
+DNS01 HEALTHY
+DNS02 HEALTHY
+DNS03 DOWN
+DNS04 HEALTHY
+
+Cambios recientes
+
+Alertas
+
+Últimas operaciones
+
+## 19. Jobs
+
+Las operaciones largas no deberán bloquear HTTP.
+
+Usar BullMQ para:
+
+- sincronización DNS;
+- comprobaciones masivas;
+- health checks;
+- importaciones;
+- operaciones futuras LDAP/Zimbra.
+
+Cada job debe disponer de:
+
+id
+type
+status
+startedAt
+finishedAt
+progress
+error
+createdBy
+
+Estados:
+
+PENDING
+RUNNING
+SUCCESS
+FAILED
+CANCELLED
+
+## 20. Logs
+
+Utilizar logs estructurados JSON.
+
+Campos mínimos:
+
+timestamp
+level
+service
+module
+message
+requestId
+correlationId
+userId
+
+No escribir secretos en logs.
+
+## 21. Documentación
+
+Crear en /docs:
+
+00-README.md
+01-Project-Vision.md
+02-Software-Architecture.md
+03-Domain-Model.md
+04-Security-Architecture.md
+05-DNS-Architecture.md
+06-Deployment-Architecture.md
+07-API-Guidelines.md
+08-Audit-Model.md
+09-Development-Guidelines.md
+10-Implementation-Roadmap.md
+
+Crear también:
+
+docs/adr/
+
+ADR = Architecture Decision Records.
+
+Como mínimo:
+
+ADR-001-monorepo.md
+ADR-002-nestjs-nextjs.md
+ADR-003-provider-adapter-pattern.md
+ADR-004-postgresql.md
+ADR-005-no-containers-production.md
+ADR-006-dns-desired-vs-actual-state.md
+
+## 22. Pruebas
+
+Preparar:
+
+unit tests
+integration tests
+e2e tests
+
+Para DNS no utilizar inicialmente los servidores de producción.
+
+Crear:
+
+MockDnsProvider
+
+y
+
+FakeBindServer
+
+o mecanismo equivalente.
+
+Debe ser posible ejecutar toda la suite sin acceder a infraestructura real.
+
+## 23. CI
+
+Crear workflow para GitHub Actions:
+
+- install;
+- lint;
+- typecheck;
+- unit tests;
+- integration tests;
+- build.
+
+No realizar despliegue automático a producción en esta fase.
+
+## 24. Calidad
+
+Configurar:
+
+ESLint
+Prettier
+TypeScript strict
+
+No permitir:
+
+any
+
+salvo casos excepcionales debidamente justificados.
+
+Evitar:
+
+TODOs sin explicación.
+
+## 25. README principal
+
+El README debe explicar:
+
+- qué es InfraMES;
+- arquitectura;
+- requisitos;
+- instalación;
+- configuración;
+- desarrollo;
+- migraciones;
+- tests;
+- ejecución;
+- estructura del proyecto.
+
+## 26. Primera iteración que debes ejecutar ahora
+
+No intentes implementar todo el sistema.
+
+En esta primera iteración debes entregar únicamente la base sólida del proyecto.
+
+Realiza:
+
+1. Inicializar repositorio.
+2. Crear estructura del proyecto.
+3. Crear frontend Next.js.
+4. Crear backend NestJS.
+5. Configurar PostgreSQL.
+6. Configurar Redis.
+7. Crear ORM y migraciones.
+8. Implementar módulo de configuración.
+9. Implementar autenticación básica.
+10. Implementar RBAC.
+11. Implementar auditoría.
+12. Implementar inventario básico.
+13. Crear interfaces del módulo DNS.
+14. Crear MockDnsProvider.
+15. Crear páginas iniciales del frontend.
+16. Crear Swagger/OpenAPI.
+17. Crear health endpoint.
+18. Crear documentación inicial.
+19. Crear tests básicos.
+20. Crear README.
+
+NO implementar todavía cambios reales sobre BIND.
+
+La primera versión debe utilizar MockDnsProvider.
+
+## 27. Criterios de aceptación de esta iteración
+
+La iteración termina cuando:
+
+- frontend inicia correctamente;
+- backend inicia correctamente;
+- PostgreSQL conecta;
+- Redis conecta;
+- migraciones funcionan;
+- existe login;
+- existe RBAC;
+- existe auditoría;
+- pueden registrarse servidores;
+- existe listado de servidores;
+- existe módulo DNS;
+- MockDnsProvider devuelve servidores, zonas y registros simulados;
+- Swagger funciona;
+- health endpoint funciona;
+- tests principales pasan;
+- build pasa;
+- README permite instalar el proyecto desde cero.
+
+## 28. Forma de trabajo
+
+Trabaja iterativamente.
+
+Antes de realizar cambios importantes:
+
+1. inspecciona el repositorio;
+2. comprende el estado actual;
+3. evita destruir trabajo existente;
+4. plantea internamente la solución;
+5. implementa;
+6. ejecuta tests;
+7. ejecuta lint;
+8. ejecuta build;
+9. corrige errores.
+
+No dejes el proyecto en un estado roto.
+
+Cuando modifiques un fichero existente, respeta su estructura salvo que haya una razón arquitectónica clara para cambiarla.
+
+## 29. Importante
+
+No conectarse todavía a servidores DNS, LDAP, DHCP ni Zimbra reales.
+
+No ejecutar comandos sobre infraestructura real.
+
+No almacenar credenciales reales.
+
+No realizar cambios destructivos.
+
+No asumir datos que no hayan sido proporcionados.
+
+Cuando llegue el momento de integrar BIND, primero crearemos un entorno de pruebas.
+
+## 30. Resultado esperado de esta sesión
+
+Comienza trabajando directamente en el repositorio.
+
+Al finalizar esta primera iteración, entrega un resumen indicando:
+
+- estructura creada;
+- componentes implementados;
+- decisiones arquitectónicas;
+- migraciones creadas;
+- endpoints disponibles;
+- pantallas disponibles;
+- pruebas ejecutadas;
+- resultados de lint;
+- resultados de build;
+- asuntos pendientes;
+- propuesta concreta para la siguiente iteración.
+
+No te limites a explicar qué habría que hacer.
+
+Implementa el proyecto.

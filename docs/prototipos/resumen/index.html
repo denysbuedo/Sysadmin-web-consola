@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipo · Administración de infraestructura MES</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="layout">
+    <aside><div class="brand"><strong>MES</strong><span>Administración<br>de infraestructura</span></div><p class="label">PLATAFORMA</p><nav aria-label="Navegación del prototipo"><a class="active" href="#resumen">Resumen</a><a href="#inventario">Inventario</a><a href="#postgresql">PostgreSQL</a><a href="#operaciones">Operaciones</a><a href="#auditoria">Auditoría</a></nav><p class="label">PRÓXIMAMENTE</p><div class="disabled">DNS · LDAP · DHCP/IPAM<br>Correo · HAProxy · Certificados</div><div class="aside-note">Prototipo visual<br><strong>Sin conexiones reales</strong></div></aside>
+    <main><header><div><p class="eyebrow">PLANO DE CONTROL / RESUMEN</p><h1 id="resumen">Infraestructura</h1><p>Vista general de los centros de datos y servicios registrados.</p></div><span class="badge">DATOS SIMULADOS</span></header>
+      <div class="notice"><strong>Vista de demostración.</strong> Los datos y eventos de esta pantalla son ficticios. No representan el estado de los servidores.</div>
+      <section class="metrics" aria-label="Indicadores simulados"><article><span>Centros de datos</span><strong>2</strong><small>Inventario de ejemplo</small></article><article><span>Hosts registrados</span><strong>2</strong><small>Sin conexión configurada</small></article><article><span>Servicios observados</span><strong>—</strong><small>Sin observaciones reales</small></article><article><span>Alertas verificadas</span><strong>—</strong><small>Información no disponible</small></article></section>
+      <div class="grid"><section class="panel" id="inventario"><div class="section-head"><div><p class="eyebrow">INVENTARIO</p><h2>Centros de datos</h2></div><span class="muted">Ejemplo</span></div><div class="row"><div><strong>CPD 1</strong><small>1 host · PostgreSQL</small></div><span class="status">Sin observar</span></div><div class="row"><div><strong>CPD 2</strong><small>1 host · PostgreSQL</small></div><span class="status">Sin observar</span></div></section>
+      <section class="panel" id="operaciones"><div class="section-head"><div><p class="eyebrow">ACTIVIDAD</p><h2>Operaciones recientes</h2></div></div><div class="empty">No hay operaciones reales.<br><small>Los planes y resultados aparecerán aquí cuando el sistema esté implementado.</small></div></section></div>
+      <section class="panel" id="postgresql"><div class="section-head"><div><p class="eyebrow">SERVICIOS</p><h2>Instancias PostgreSQL</h2></div><span class="muted">Datos de ejemplo</span></div><div class="table-wrap"><table><thead><tr><th>Centro</th><th>Instancia</th><th>Estado</th><th>Última observación</th></tr></thead><tbody><tr><td>CPD 1</td><td>PostgreSQL · ejemplo 1</td><td><span class="status">Desconocido</span></td><td>Sin observaciones</td></tr><tr><td>CPD 2</td><td>PostgreSQL · ejemplo 2</td><td><span class="status">Desconocido</span></td><td>Sin observaciones</td></tr></tbody></table></div></section>
+      <footer id="auditoria">Auditoría y ajustes estarán disponibles cuando se implemente el núcleo. · Prototipo no operativo</footer>
+    </main>
+  </div>
+</body>
+</html>
